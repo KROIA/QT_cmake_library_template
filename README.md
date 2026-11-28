@@ -19,6 +19,12 @@ The goal of this template is, to build a modular and easy to use structure to de
 The template is designed to generate both, dynamic and static builds of a library.
 It is recommended to use the [Cmake Lib Creator](https://github.com/KROIA/CmakeLibCreator) to create and manage the library files.
 
+<a href="https://github.com/KROIA/CmakeLibManager"><img src="documentation/Images/CmakeLibManager_banner.svg" alt="CmakeLibManager: Visual Studio extension for template projects"></a>
+
+In Visual Studio, [CmakeLibManager](https://github.com/KROIA/CmakeLibManager) manages a project made from this template:
+it updates single dependencies without "Delete Cache and Reconfigure", adds dependencies from the catalog, changes project and
+dependency settings, publishes releases and runs the unit tests. It also gives Claude Code the same tools.
+
 <div style="text-align: center;">
     <img src="documentation/Images/LibraryHirarchy.png" alt="Overview" width="500"/>
 </div>
@@ -48,6 +54,7 @@ You can add as many examples as you want.
 
 ## References
 - [Cmake Lib Creator](https://github.com/KROIA/CmakeLibCreator)
+- [CmakeLibManager](https://github.com/KROIA/CmakeLibManager)
 - [easy_profiler](https://github.com/yse/easy_profiler)
 
 ## Contact
