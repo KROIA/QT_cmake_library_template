@@ -88,11 +88,14 @@ endfunction()
 #         outputPath        Path where the install-time deployment will be done
 #
 # Behavior:
-#   1. Build-time (POST_BUILD): deploys Qt runtime next to the just-built exe
-#      so it can be launched directly from the build tree. Only registered if
-#      ${targetName} already exists in the current scope.
-#   2. Install-time (install CODE): deploys Qt runtime into ${outputPath} after
-#      the exe has been installed there. Unchanged from previous behavior.
+#   Deploys the Qt runtime only when "install" runs, never on a normal build.
+#   1. Deploys into ${outputPath} next to the installed exe.
+#   2. If ${targetName} was created in the calling directory, also deploys into
+#      the build tree ($<TARGET_FILE_DIR:...>) so the exe can be launched from
+#      there after an install.
+#   Each exe deploys itself. A file lock in the build dir serializes the runs,
+#   because parallel windeployqt calls into a shared dir fail with
+#   "Cannot remove existing file ...: used by another process".
 function(windeployqt targetName outputPath)
 
     # check if QT_PATH is empty
@@ -102,79 +105,38 @@ function(windeployqt targetName outputPath)
         return()
     endif()
 
-    # Build-time deploy alongside the just-built exe.
-    # Two gates:
-    #   1. TARGET must exist.
-    #   2. The target must have been declared in the SAME directory scope as
-    #      this call. add_custom_command(TARGET ...) is rejected by CMake when
-    #      the target was created in a different CMakeLists.txt — this is what
-    #      happens for easy_profiler's profiler_gui (created by FetchContent in
-    #      its own subtree). For those external targets we skip POST_BUILD and
-    #      rely solely on the install-time deploy below.
-    # $<TARGET_FILE_DIR:...> resolves to the per-config output directory, so
-    # this works correctly on multi-config generators (VS) as well as Ninja.
+    # Forward slashes: backslashes would turn into escapes inside install(CODE).
+    file(TO_CMAKE_PATH "${QT_PATH}/bin/windeployqt.exe" _wdq_exe)
+    file(TO_CMAKE_PATH "${outputPath}" _wdq_out)
+    file(TO_CMAKE_PATH "${CMAKE_SOURCE_DIR}" _wdq_qmldir)
+    set(_wdq_lock "${CMAKE_BINARY_DIR}/windeployqt.lock")
+    set(_wdq_cmd "execute_process(COMMAND \"${_wdq_exe}\" --force --no-compiler-runtime --translations de,en --no-system-d3d-compiler --no-opengl-sw --pdb --qmldir \"${_wdq_qmldir}\"")
+
+    # Held for the whole install of this exe; GUARD PROCESS frees it if the
+    # install script dies. Also serializes parallel installs sharing this build dir.
+    set(_wdq_code "file(LOCK \"${_wdq_lock}\" GUARD PROCESS TIMEOUT 600)\n")
+    string(APPEND _wdq_code
+        "${_wdq_cmd} --dir \"${_wdq_out}\" \"${_wdq_out}/${targetName}.exe\" RESULT_VARIABLE _wdq_result)\n"
+        "if(NOT _wdq_result EQUAL 0)\n"
+        "    message(WARNING \"windeployqt failed for ${_wdq_out}/${targetName}.exe: \${_wdq_result}\")\n"
+        "endif()\n")
+
+    # Build-tree deploy only for targets declared in this directory; external
+    # ones (e.g. easy_profiler's profiler_gui from FetchContent) get the
+    # install-tree deploy only.
     if(TARGET ${targetName})
         get_target_property(_wdq_target_src_dir ${targetName} SOURCE_DIR)
         if(_wdq_target_src_dir STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
-            # Sharing-violation guard: sibling exes typically share the same
-            # runtime output directory (CMAKE_RUNTIME_OUTPUT_DIRECTORY). If we
-            # attach a POST_BUILD windeployqt to every one of them, Ninja fires
-            # multiple instances in parallel that all try to overwrite the same
-            # Qt5*.dll/.pdb — one succeeds, the others fail with
-            # "Cannot remove existing file ...: used by another process".
-            # Register the deploy on the FIRST caller per runtime dir only;
-            # siblings piggy-back on that single deploy.
-            get_target_property(_wdq_runtime_dir ${targetName} RUNTIME_OUTPUT_DIRECTORY)
-            if(NOT _wdq_runtime_dir)
-                set(_wdq_runtime_dir "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
-            endif()
-            set(_wdq_key "_WDQ_DEPLOYED::${_wdq_runtime_dir}")
-            get_property(_wdq_already_registered GLOBAL PROPERTY "${_wdq_key}")
-            if(NOT _wdq_already_registered)
-                set_property(GLOBAL PROPERTY "${_wdq_key}" 1)
-                add_custom_command(TARGET ${targetName} POST_BUILD
-                    COMMAND "${QT_PATH}/bin/windeployqt.exe"
-                            --force
-                            --no-compiler-runtime
-                            --translations de,en
-                            --no-system-d3d-compiler
-                            --no-opengl-sw
-                            --pdb
-                            --qmldir "${CMAKE_SOURCE_DIR}"
-                            --dir "$<TARGET_FILE_DIR:${targetName}>"
-                            "$<TARGET_FILE:${targetName}>"
-                    COMMENT "Deploying Qt runtime alongside ${targetName} (shared with siblings in the same runtime dir)"
-                    VERBATIM)
-            endif()
-            unset(_wdq_runtime_dir)
-            unset(_wdq_key)
-            unset(_wdq_already_registered)
+            string(APPEND _wdq_code
+                "${_wdq_cmd} --dir \"$<TARGET_FILE_DIR:${targetName}>\" \"$<TARGET_FILE:${targetName}>\" RESULT_VARIABLE _wdq_result)\n"
+                "if(NOT _wdq_result EQUAL 0)\n"
+                "    message(WARNING \"windeployqt failed for $<TARGET_FILE:${targetName}>: \${_wdq_result}\")\n"
+                "endif()\n")
         endif()
-        unset(_wdq_target_src_dir)
     endif()
 
-    set(targetExePath "${outputPath}/${targetName}.exe")
-    set(DEPLOY_COMMAND  "${QT_PATH}/bin/windeployqt.exe
-		--force
-		--no-compiler-runtime
-		--translations de,en
-		--no-system-d3d-compiler
-		--no-opengl-sw
-		--pdb
-		--dir \"${outputPath}\" \"${targetExePath}\"
-        --qmldir \"${CMAKE_SOURCE_DIR}\"")
-
-	set(CMD "${DEPLOY_COMMAND}")
-	string(REPLACE "\\" "/" CMD "${CMD}")
-
-
-	install(
-    CODE
-    "execute_process(
-        COMMAND
-        ${CMD}
-    )"
-)
+    string(APPEND _wdq_code "file(LOCK \"${_wdq_lock}\" RELEASE)\n")
+    install(CODE "${_wdq_code}")
 
 endfunction()
 

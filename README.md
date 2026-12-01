@@ -59,3 +59,12 @@ You can add as many examples as you want.
 
 ## Contact
 alexkrieg@gmx.ch
+
+## Changelog
+| Version | Status | Changes |
+|---------|--------|---------|
+| 1.8.0 | in progress | [changelogs/1.8.0.md](changelogs/1.8.0.md) |
+| 1.7.2 | released 2026-07-29 | [changelogs/1.7.2.md](changelogs/1.7.2.md) |
+| 1.7.1 | released 2026-07-29 | [changelogs/1.7.1.md](changelogs/1.7.1.md) |
+| 1.7.0 | released 2026-05-06 | [changelogs/1.7.0.md](changelogs/1.7.0.md) |
+| 1.6.2 | released | no per-version file |

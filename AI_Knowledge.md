@@ -211,7 +211,7 @@ Each `Examples/*/CMakeLists.txt` and `unitTests/*/CMakeLists.txt` ends with a si
 - Globs `*.h *.cpp *.c *.inl *.ui *.qrc` recursively.
 - Links the parent library's `_static` (or `_static_profile`) target — examples never link the shared lib.
 - Adds `BUILD_STATIC` define + every `${DEPENDENCY_NAME_MACRO}` so consumer code can `#ifdef LOGGER_LIBRARY_AVAILABLE` etc.
-- Calls `windeployqt` (twice — once into `INSTALL_BIN_PATH`, once into `CMAKE_RUNTIME_OUTPUT_DIRECTORY`) when `QT_ENABLE && QT_DEPLOY`.
+- Calls `windeployqt` at install time only (never on build), once per exe: into `INSTALL_BIN_PATH` and into the build tree (`$<TARGET_FILE_DIR>`), serialized by a file lock in `CMAKE_BINARY_DIR`, when `QT_ENABLE && QT_DEPLOY`.
 
 > ⚠️ Don't change the first 2 args to `exampleMaster`: they're fixed as `${LIBRARY_NAME} ${LIB_PROFILE_DEFINE}`.
 

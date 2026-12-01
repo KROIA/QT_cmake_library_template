@@ -46,4 +46,8 @@ LICENSE.MIT
 
 tasks/
 
-.claude/settings.local.json
+.claude/
+CLAUDE.md
+.mcp.json
+
+.tracker/

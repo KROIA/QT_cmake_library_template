@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.20)
 
 
 ## INFO
-## Template version: 1.7.2
+## Template version: 1.8.0
 ##
 ## This is a template for a CMake project.
 ## It is designed to be used with the Visual Studio
@@ -253,6 +253,9 @@ endforeach()
 
 include(cmake/QtLocator.cmake)
 include(cmake/dependencies.cmake)
+# Deps may have redefined windeployqt() with their older copy; restore ours
+# before examples/unittests call it (see the re-include further below).
+include(cmake/utility.cmake)
 include(cmake/ExampleMaster.cmake)
 
 ## USER_SECTION_START 12
@@ -290,7 +293,7 @@ endif()
 # the dep's older version. Without this re-include, any add_subdirectory()
 # below (e.g. a user-added application module in USER_SECTION_START 6)
 # would call those stale functions and lose features such as the
-# POST_BUILD Qt deploy.
+# Qt deploy.
 include(cmake/utility.cmake)
 include(cmake/ExampleMaster.cmake)
 

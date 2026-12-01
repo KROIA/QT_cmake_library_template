@@ -18,6 +18,10 @@ file(GLOB subdirectories RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *)
 
 ## This is the unit test directory, the library UnitTest is included here
 include(UnitTest.cmake)
+# UnitTest may have redefined windeployqt()/exampleMaster() with its older
+# template copy; restore ours before the tests call them.
+include(${CMAKE_CURRENT_LIST_DIR}/../cmake/utility.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../cmake/ExampleMaster.cmake)
 
 ## USER_SECTION_START 3
 
